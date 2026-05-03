@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ERP Intelligence · Chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0e0e10;
+      --surface:   #18181b;
+      --surface-2: #1f1f23;
+      --border:    #2e2e34;
+      --text:      #e4e4e7;
+      --muted:     #71717a;
+      --accent:    #6366f1;
+      --accent-d:  #4f46e5;
+      --green:     #22c55e;
+      --amber:     #f59e0b;
+      --red:       #ef4444;
+      --blue:      #3b82f6;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Sidebar ───────────────────────────────────────── */
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-logo {
+      padding: 18px 16px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-mark {
+      width: 28px;
+      height: 28px;
+      background: var(--accent);
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .logo-text strong { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; }
+    .logo-text span   { font-size: 11px; color: var(--muted); }
+
+    .sidebar-body { padding: 12px 8px; overflow-y: auto; flex: 1; }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      padding: 8px 8px 6px;
+    }
+
+    .query-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: none;
+      background: none;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 150ms;
+      margin-bottom: 1px;
+    }
+    .query-btn:hover { background: var(--surface-2); }
+    .query-btn .ql { color: var(--muted); margin-right: 8px; font-size: 12px; }
+
+    .divider { height: 1px; background: var(--border); margin: 10px 8px; }
+
+    .health-block {
+      margin: 0 8px 8px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .health-block .h-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .health-block .h-row:last-child { margin-bottom: 0; }
+    .health-block .h-label { color: var(--muted); }
+    .dot-online { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 5px; }
+
+    /* ── Main area ─────────────────────────────────────── */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+    .topbar {
+      height: 49px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 10px;
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+    .topbar-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .status-indicator { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+    .status-indicator.online { background: var(--green); }
+    .topbar-spacer { flex: 1; }
+    .session-pill {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-family: monospace;
+    }
+
+    /* Messages */
+    .messages-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+      scroll-behavior: smooth;
+    }
+    .messages-wrap::-webkit-scrollbar { width: 5px; }
+    .messages-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .msg-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+      animation: msgIn .25s ease both;
+    }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    .msg-row.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 1px;
+    }
+    .avatar.bot { background: var(--surface-2); border: 1px solid var(--border); color: var(--accent); }
+    .avatar.user { background: var(--accent); color: #fff; }
+
+    .msg-content { max-width: 680px; min-width: 0; }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .msg-row.bot .msg-bubble {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-top-left-radius: 3px;
+    }
+    .msg-row.user .msg-bubble {
+      background: var(--accent);
+      color: #fff;
+      border-top-right-radius: 3px;
+    }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .msg-row.user .msg-meta { justify-content: flex-end; }
+
+    .badge {
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .badge-high       { background: rgba(34,197,94,.12);  color: #4ade80; }
+    .badge-partial    { background: rgba(245,158,11,.12); color: #fbbf24; }
+    .badge-inferred   { background: rgba(59,130,246,.12); color: #60a5fa; }
+    .badge-insufficient { background: rgba(239,68,68,.12); color: #f87171; }
+
+    .sources-bar {
+      margin-top: 6px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      border-left: 3px solid var(--accent);
+    }
+    .sources-bar strong { color: var(--text); }
+
+    .flags-bar {
+      margin-top: 6px;
+      padding: 6px 10px;
+      background: rgba(245,158,11,.07);
+      border: 1px solid rgba(245,158,11,.25);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    .followups {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .followup-btn {
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 150ms, color 150ms;
+    }
+    .followup-btn:hover { border-color: var(--accent); color: #a5b4fc; }
+
+    /* Typing indicator */
+    .typing-dots { display: flex; gap: 5px; padding: 6px 2px; }
+    .typing-dots span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted);
+      animation: pulse 1.3s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: .18s; }
+    .typing-dots span:nth-child(3) { animation-delay: .36s; }
+    @keyframes pulse { 0%,80%,100% { opacity:.25; transform:scale(.8); } 40% { opacity:1; transform:scale(1); } }
+
+    /* Input bar */
+    .input-bar {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .input-inner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 8px 8px 14px;
+      transition: border-color 200ms;
+    }
+    .input-inner:focus-within { border-color: var(--accent); }
+    .input-inner input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .input-inner input::placeholder { color: var(--muted); }
+    .send-btn {
+      width: 34px; height: 34px;
+      border-radius: 7px;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 150ms, opacity 150ms;
+    }
+    .send-btn:hover:not(:disabled) { background: var(--accent-d); }
+    .send-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .send-btn svg { width: 16px; height: 16px; color: #fff; }
+    .input-hint { font-size: 11px; color: var(--muted); margin-top: 6px; padding-left: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">⚡</div>
+    <div class="logo-text">
+      <strong>ERP Intelligence</strong>
+      <span>Natural Language Assistant</span>
+    </div>
+  </div>
+
+  <div class="sidebar-body">
+    <div class="section-label">Quick queries</div>
+
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>Top 5 selling SKUs last month
+    </button>
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>Inventory status for SKU-4492
+    </button>
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>Items below reorder point
+    </button>
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>7-day demand forecast — Widget A
+    </button>
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>Commission anomalies this quarter
+    </button>
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>Task completion rates by employee
+    </button>
+    <button class="query-btn" onclick="setQuery(this)">
+      <span class="ql">↗</span>Revenue by region — Q1 2026
+    </button>
+
+    <div class="divider"></div>
+
+    <div class="section-label">System</div>
+    <div class="health-block" id="healthBlock">
+      <div class="h-row"><span class="h-label">API</span><span id="apiStatus">—</span></div>
+      <div class="h-row"><span class="h-label">Vector DB</span><span>Chroma</span></div>
+      <div class="h-row"><span class="h-label">LLM</span><span>LLaMA 3 / GPT-4o</span></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ── Main ── -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-status">
+      <div class="status-indicator" id="statusDot"></div>
+      <span id="statusText">Connecting…</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="session-pill" id="sessionId"></div>
+  </div>
+
+  <div class="messages-wrap" id="messages"></div>
+
+  <div class="input-bar">
+    <div class="input-inner">
+      <input
+        id="userInput"
+        type="text"
+        placeholder="Ask anything about sales, inventory, tasks, commissions…"
+        onkeypress="if(event.key==='Enter') sendMessage()"
+        autocomplete="off"
+      >
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="input-hint">Enter to send &nbsp;·&nbsp; All answers grounded in ERP data</div>
+  </div>
+</div>
+
+<script>
+  const sessionId = 'ses_' + Math.random().toString(36).slice(2, 10);
+  document.getElementById('sessionId').textContent = sessionId;
+
+  let token = localStorage.getItem('erp_token');
+  const API = window.location.origin + '/api/v1';
+  const msgsEl = document.getElementById('messages');
+
+  // ── Auth ──────────────────────────────────────────────
+  async function getToken() {
+    try {
+      const r = await fetch(`${API}/auth/token`, { method: 'POST' });
+      const d = await r.json();
+      token = d.access_token;
+      localStorage.setItem('erp_token', token);
+    } catch (_) {}
+  }
+
+  // ── Health ────────────────────────────────────────────
+  async function loadHealth() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const d = await r.json();
+      document.getElementById('apiStatus').innerHTML =
+        `<span class="dot-online"></span>${d.status}`;
+      document.getElementById('statusDot').className = 'status-indicator online';
+      document.getElementById('statusText').textContent = 'Connected';
+    } catch (_) {
+      document.getElementById('apiStatus').textContent = 'Offline';
+      document.getElementById('statusText').textContent = 'API offline — demo mode';
+    }
+  }
+
+  // ── Helpers ───────────────────────────────────────────
+  function setQuery(btn) {
+    const raw = btn.textContent.trim().replace(/^↗\s*/, '');
+    document.getElementById('userInput').value = raw;
+    document.getElementById('userInput').focus();
+  }
+
+  function scrollBottom() { msgsEl.scrollTop = msgsEl.scrollHeight; }
+
+  function addMessage(text, isUser, meta = {}) {
+    const row = document.createElement('div');
+    row.className = `msg-row ${isUser ? 'user' : 'bot'}`;
+
+    const av = `<div class="avatar ${isUser ? 'user' : 'bot'}">${isUser ? 'U' : '⚡'}</div>`;
+
+    let badge = '';
+    if (!isUser && meta.confidence) {
+      badge = `<span class="badge badge-${meta.confidence}">${meta.confidence}</span>`;
+    }
+    let latency = meta.latency ? `<span>${meta.latency}ms</span>` : '';
+    let metaHtml = (!isUser && (badge || latency))
+      ? `<div class="msg-meta">${badge}${latency}</div>` : '';
+
+    let sources = '';
+    if (!isUser && meta.sources?.length) {
+      const names = meta.sources.map(s => s.table || s.doc_type || 'erp').join(', ');
+      sources = `<div class="sources-bar"><strong>Source:</strong> ${names}</div>`;
+    }
+
+    let flags = '';
+    if (!isUser && meta.flags?.length) {
+      flags = `<div class="flags-bar">⚠ ${meta.flags.join(' · ')}</div>`;
+    }
+
+    let followups = '';
+    if (!isUser && meta.followups?.length) {
+      const btns = meta.followups.map(f =>
+        `<button class="followup-btn" onclick="document.getElementById('userInput').value=${JSON.stringify(f)};sendMessage()">${f}</button>`
+      ).join('');
+      followups = `<div class="followups">${btns}</div>`;
+    }
+
+    row.innerHTML = `${av}
+      <div class="msg-content">
+        <div class="msg-bubble">${text.replace(/\n/g, '<br>')}</div>
+        ${metaHtml}${sources}${flags}${followups}
+      </div>`;
+
+    msgsEl.appendChild(row);
+    scrollBottom();
+  }
+
+  function showTyping() {
+    const row = document.createElement('div');
+    row.className = 'msg-row bot'; row.id = 'typing';
+    row.innerHTML = `
+      <div class="avatar bot">⚡</div>
+      <div class="msg-content">
+        <div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+      </div>`;
+    msgsEl.appendChild(row); scrollBottom();
+  }
+
+  function hideTyping() { document.getElementById('typing')?.remove(); }
+
+  // ── Send ──────────────────────────────────────────────
+  async function sendMessage() {
+    const inp = document.getElementById('userInput');
+    const btn = document.getElementById('sendBtn');
+    const text = inp.value.trim();
+    if (!text) return;
+
+    addMessage(text, true);
+    inp.value = ''; btn.disabled = true; showTyping();
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${API}/chat`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ session_id: sessionId, message: text, context: {} })
+      });
+
+      hideTyping();
+
+      if (res.status === 401 || res.status === 403) {
+        await getToken();
+        addMessage('Session expired — refreshed. Please try again.', false, { confidence: 'partial' });
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const d = await res.json();
+      addMessage(d.answer || 'No response.', false, {
+        confidence: d.confidence || 'inferred',
+        latency: d.latency_ms,
+        sources: d.sources,
+        followups: d.suggested_followups,
+        flags: d.data_quality_flags
+      });
+
+    } catch (e) {
+      hideTyping();
+      if (e.message.includes('fetch') || e.message.includes('Network') || e.message.includes('501')) {
+        // Demo mode fallback
+        setTimeout(() => addMessage(
+          'The backend API isn\'t running right now, so here\'s a simulated response.\n\nTop 5 SKUs last month: SKU-4492 (1,240 units), SKU-1102 (980 units), SKU-3381 (874 units), SKU-2290 (741 units), SKU-0077 (698 units). Total revenue: $142,600.',
+          false,
+          { confidence: 'inferred', latency: 420, flags: ['Demo mode — no live API'] }
+        ), 600);
+      } else {
+        addMessage(`Error: ${e.message}`, false, { confidence: 'insufficient' });
+      }
+    } finally {
+      btn.disabled = false; inp.focus();
+    }
+  }
+
+  // ── Boot ──────────────────────────────────────────────
+  (async () => {
+    await Promise.all([getToken(), loadHealth()]);
+    setTimeout(() =>
+      addMessage(
+        'Hi — I\'m connected to the ERP system. Ask me anything about sales, inventory, tasks, or commissions. I\'ll ground every answer in the actual data.',
+        false,
+        { confidence: 'high', sources: [{ table: 'system' }] }
+      ), 400
+    );
+  })();
+</script>
+</body>
+</html>
