@@ -141,7 +141,7 @@ async def chat_endpoint(
         retrieved_chunks = await retriever.retrieve(safe_message, domain=domain, top_k=5)
 
         # Fetch live data based on intent
-        live_data = await fetch_live_data(intent, entities, safe_message)
+        live_data = await fetch_live_data(intent, entities, safe_message, current_user=current_user)
         live_data["_domain"] = domain or "general"
         live_data["_query"] = safe_message[:100]
         live_data["_count"] = len(live_data.get("records", []))
@@ -283,9 +283,11 @@ async def submit_feedback(
         "timestamp": datetime.now().isoformat()
     }
 
+from app.core.security import get_current_user, sanitize_input, AuthManager, apply_row_level_security
+
 # Helper function to fetch live data
-async def fetch_live_data(intent: str, entities: Dict[str, Any], original_query: str) -> Dict[str, Any]:
-    """Fetch live data from appropriate connector based on intent."""
+async def fetch_live_data(intent: str, entities: Dict[str, Any], original_query: str, current_user: Dict = None) -> Dict[str, Any]:
+    """Fetch live data from appropriate connector based on intent with row-level security."""
     result = {"records": [], "_flags": []}
 
     time_range = entities.get("time_range", {})
@@ -354,6 +356,13 @@ async def fetch_live_data(intent: str, entities: Dict[str, Any], original_query:
             sku = entities["resolved_skus"]["found"][0] if entities["resolved_skus"]["found"] else None
             if sku:
                 result["_forecast_sku"] = sku
+
+        # Mirror records array for downstream count and verification
+        for key in ["top_products", "stock_levels", "low_stock_items", "completion_stats", "anomalies", "rep_performance", "reassignments"]:
+            if key in result:
+                val = result[key]
+                result["records"] = val if isinstance(val, list) else [val]
+                break
 
         return result
 

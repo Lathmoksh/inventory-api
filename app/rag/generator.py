@@ -171,16 +171,48 @@ Provide a concise, grounded answer. If data is insufficient, ask a clarifying qu
         if "top_products" in live_data:
             parts.append("Top selling products:")
             for i, prod in enumerate(live_data["top_products"][:5], 1):
-                parts.append(f"{i}. {prod['sku']}: {prod['quantity']} units")
+                revenue_str = f" (${prod['revenue']:,.2f})" if "revenue" in prod else ""
+                parts.append(f"{i}. {prod['sku']}: {prod['quantity']} units{revenue_str}")
+
+        if "revenue_summary" in live_data:
+            rev = live_data["revenue_summary"]
+            parts.append(f"Revenue Summary: Total revenue ${rev.get('total_revenue', 0):,.2f} across {rev.get('order_count', 0):,} orders ({rev.get('total_quantity', 0):,} units).")
 
         if "stock_levels" in live_data:
             parts.append("\nCurrent stock levels:")
             for item in live_data["stock_levels"][:5]:
                 parts.append(f"- {item['sku']} ({item['warehouse']}): {item['quantity']} units [{item['status']}]")
 
+        if "low_stock_items" in live_data:
+            low = live_data["low_stock_items"]
+            parts.append(f"\nLow Stock Alert ({len(low)} items below reorder point):")
+            for item in low[:5]:
+                parts.append(f"- {item['sku']}: {item['quantity']} units (reorder point: {item['reorder_point']})")
+
         if "completion_stats" in live_data:
             stats = live_data["completion_stats"]
-            parts.append(f"\nTask completion rate: {stats['completion_rate']}% ({stats['completed']}/{stats['total_tasks']})")
+            parts.append(f"\nTask completion rate: {stats['completion_rate']}% ({stats['completed']}/{stats['total_tasks']} completed, avg time: {stats.get('avg_completion_hours', 0):.1f}h)")
+
+        if "reassignments" in live_data:
+            reass = live_data["reassignments"]
+            parts.append(f"\nTask Reassignments ({len(reass)} found):")
+            for task in reass[:5]:
+                parts.append(f"- Task {task.get('task_id')}: {task.get('title')} reassigned to {task.get('current_assignee')}")
+
+        if "rep_performance" in live_data:
+            reps = live_data["rep_performance"]
+            parts.append("\nSales Rep Performance:")
+            for r in reps[:5]:
+                parts.append(f"- {r.get('employee_id')}: ${r.get('total_commission', 0):,.2f} ({r.get('sale_count', 0)} sales)")
+
+        if "anomalies" in live_data:
+            anoms = live_data["anomalies"]
+            if anoms:
+                parts.append(f"\nCommission Anomalies Detected ({len(anoms)} flags):")
+                for a in anoms[:5]:
+                    parts.append(f"- Period {a.get('period')}: {a.get('change_percent', 0):+.1f}% variance vs baseline")
+            else:
+                parts.append("\nCommission Check: No anomalies detected in recent periods.")
 
         return "\n".join(parts) if parts else "I found some data but need more context to provide a complete answer. Could you clarify your question?"
 

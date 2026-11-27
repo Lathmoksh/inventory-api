@@ -23,11 +23,22 @@ class ChatService:
         domain = self._map_intent_to_domain(analysis["intent"])
         chunks = await self.retriever.retrieve(query, domain=domain)
 
-        # 3. Generate response
+        # 3. Fetch live data from connectors
+        try:
+            from app.api.routes import fetch_live_data
+            live_data = await fetch_live_data(
+                intent=analysis["intent"],
+                entities=analysis["entities"],
+                original_query=query
+            )
+        except Exception:
+            live_data = {}
+
+        # 4. Generate response
         response = await self.generator.generate(
             query=query,
             retrieved_chunks=chunks,
-            live_data={},  # Would be populated by connectors
+            live_data=live_data,
             session_id=session_id
         )
 

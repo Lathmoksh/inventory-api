@@ -19,6 +19,20 @@ class ForecastingEngine:
         self.anomaly_detector = AnomalyDetector()
         self._models: Dict[str, Any] = {}  # Cache trained models
         self._last_trained: Dict[str, datetime] = {}
+        self._prophet_ready: Optional[bool] = None
+
+    @property
+    def is_prophet_available(self) -> bool:
+        """Check if Prophet and its Stan compiler backend are available."""
+        if self._prophet_ready is None:
+            try:
+                from prophet import Prophet
+                m = Prophet()
+                self._prophet_ready = hasattr(m, 'stan_backend') and m.stan_backend is not None
+            except Exception:
+                self._prophet_ready = False
+                logger.info("Prophet Stan backend not configured in current environment; using statistical exponential smoothing")
+        return self._prophet_ready
 
     async def forecast(
         self,
@@ -40,12 +54,14 @@ class ForecastingEngine:
             # Not enough data, use simple moving average
             return self._simple_forecast(sku, df, horizon, include_intervals)
 
-        try:
-            # Try Prophet first
-            return await self._prophet_forecast(sku, df, horizon, include_intervals)
-        except Exception as e:
-            logger.warning(f"Prophet failed for {sku}, falling back to exponential smoothing: {e}")
-            return self._exponential_smoothing_forecast(sku, df, horizon, include_intervals)
+        if self.is_prophet_available:
+            try:
+                # Try Prophet first
+                return await self._prophet_forecast(sku, df, horizon, include_intervals)
+            except Exception as e:
+                logger.warning(f"Prophet failed for {sku}, falling back to exponential smoothing: {e}")
+
+        return self._exponential_smoothing_forecast(sku, df, horizon, include_intervals)
 
     def _prepare_data(self, historical_data: List[Dict[str, Any]]) -> pd.DataFrame:
         """Prepare time series data for forecasting."""

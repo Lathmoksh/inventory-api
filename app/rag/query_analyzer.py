@@ -2,7 +2,18 @@
 import re
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, List
-from fuzzywuzzy import fuzz
+from difflib import SequenceMatcher
+try:
+    from fuzzywuzzy import fuzz
+except ImportError:
+    class FuzzFallback:
+        @staticmethod
+        def ratio(s1, s2):
+            return int(SequenceMatcher(None, s1, s2).ratio() * 100)
+        @staticmethod
+        def partial_ratio(s1, s2):
+            return int(SequenceMatcher(None, s1, s2).ratio() * 100)
+    fuzz = FuzzFallback()
 from app.core.logging import logger
 from app.models.mock_data import PRODUCTS
 
@@ -11,11 +22,11 @@ class QueryAnalyzer:
 
     def __init__(self):
         self.intent_patterns = {
-            "sales_query": ["sales", "revenue", "sold", "top selling", "best performing", "orders"],
-            "inventory_query": ["stock", "inventory", "warehouse", "quantity", "reorder", "low stock"],
-            "task_query": ["task", "assignment", "employee", "completed", "pending", "reassigned"],
-            "forecast_query": ["forecast", "predict", "demand", "projection", "next week", "upcoming"],
-            "commission_query": ["commission", "payout", "rep performance", "sales rep", "bonus"]
+            "sales_query": ["sales", "revenue", "sold", "selling", "sell", "top selling", "best performing", "orders", "order", "product", "products", "units sold"],
+            "inventory_query": ["stock", "inventory", "warehouse", "quantity", "reorder", "low stock", "in stock", "items", "warehouses"],
+            "task_query": ["task", "tasks", "assignment", "assignments", "employee", "completed", "pending", "reassigned", "completion rate"],
+            "forecast_query": ["forecast", "predict", "prediction", "demand", "projection", "next week", "upcoming"],
+            "commission_query": ["commission", "commissions", "payout", "rep performance", "sales rep", "bonus", "anomalies", "anomaly", "payouts"]
         }
 
     def analyze(self, query: str) -> Dict[str, Any]:
@@ -50,7 +61,19 @@ class QueryAnalyzer:
         }
 
     def _detect_intent(self, query: str) -> str:
-        """Detect query intent based on keyword matching."""
+        """Detect query intent based on keyword and regex matching."""
+        # Check high-confidence regex patterns first
+        if re.search(r'\btop\s+(\d+\s+)?selling\b|\btop\s+(\d+\s+)?products?\b|\bproduct\s+sales\b', query):
+            return "sales_query"
+        if re.search(r'\b(forecast|predict(ion)?|demand\s+projection)\b', query):
+            return "forecast_query"
+        if re.search(r'\b(commission\s+anomal(y|ies)|rep\s+performance|sales\s+bonus)\b', query):
+            return "commission_query"
+        if re.search(r'\b(task\s+completion|reassigned\s+tasks?|task\s+stats)\b', query):
+            return "task_query"
+        if re.search(r'\b(low\s+stock|out\s+of\s+stock|stock\s+level|reorder\s+point)\b', query):
+            return "inventory_query"
+
         scores = {}
         for intent, keywords in self.intent_patterns.items():
             score = sum(1 for kw in keywords if kw in query)

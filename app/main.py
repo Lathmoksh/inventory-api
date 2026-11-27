@@ -1,6 +1,7 @@
 """Main FastAPI application entry point."""
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -11,6 +12,8 @@ from app.core.logging import logger
 from app.api.routes import router
 
 settings = get_settings()
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -42,12 +45,25 @@ app.add_middleware(
 app.include_router(router)
 
 # Mount static files
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 @app.get("/")
-async def root():
-    """Serve the chat UI."""
-    return FileResponse("app/static/index.html")
+async def root(request: Request):
+    """Serve the chat UI or API root info based on accept headers."""
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept and "application/json" not in accept:
+        return FileResponse(str(STATIC_DIR / "index.html"))
+    return {
+        "name": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "status": "operational",
+        "endpoints": {
+            "chat": "/api/v1/chat",
+            "forecast": "/api/v1/forecast",
+            "health": "/api/v1/health",
+            "docs": "/docs"
+        }
+    }
 
 @app.get("/api")
 async def api_info():
