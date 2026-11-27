@@ -206,7 +206,7 @@ erp-intelligence-layer/
 
 ## 📝 License
 
-Internal use only - Intern Take-Home Assignment
+MIT License - Open Source Enterprise Reference Architecture
 
 ## 🤝 Contributing
 
